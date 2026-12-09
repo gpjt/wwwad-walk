@@ -1,7 +1,7 @@
 // ===========================================================================
 // World-wide WAD walking: a first-person body with a radius, a step height and
 // a dislike of drops; keyboard, mouse and touch to move it; and the few
-// controls around it (the Places menu, the Enter button, Full screen, the
+// controls around it (the Places menu, Full screen, the
 // hint). Optional: a site with its own controls or physics does without it.
 // It knows nothing of the network; it needs a page and a camera, and does not
 // load three.js.
@@ -16,22 +16,21 @@
 //     speed: { walk: 2.7, run: 5.6 },       // metres a second
 //     start: { x, z, yaw },                 // where the body is before anyone has entered (yaw in radians)
 //     places: [[name, x, z, yawDegrees, pitchDegrees, under], ...],   // the Places menu. under: optional, a height to look for the floor beneath (a spot under a roof)
-//     overview: 'Back to the title',        // the menu's last entry, which stops walking
-//     elements: { enter, placesBtn, places, fsBtn, hint, fade, joy, knob },   // see "The page" below
+//     elements: { placesBtn, places, fsBtn, hint, fade, joy, knob },   // see "The page" below
 //     alsoButtons: [soundBtn],              // optional: other buttons that should hand the keyboard back to the view after a click
 //     reduced: false,                       // true to leave out the bob of the head (prefers-reduced-motion)
 //     test: false,                          // true under a test: no fades, no pointer lock
 //     canChat: () => false, openChat() {},  // optional: Enter or T opens the site's chat box while canChat() is true
 //     onPlace(i) { ... },                   // the visitor has just been put at place i, before they are shown it
-//     onIntro() { ... },                    // they have gone back to the title
 //     onMode() { ... },                     // the mode has changed (the site may want a different field of view)
 //   });
 //   walker.bind();                          // listen for input, fill the Places menu
 //   walker.step(dt);                        // every frame while walker.mode === 'walk': move the body and put the camera in its head
-//   walker.goTo(i);                         // fade, go to place i (or -1 for the title), fade back
+//   walker.land(i);                         // once the scene is ready: put the visitor at place i, walking
+//   walker.goTo(i);                         // the same behind a fade, as the Places menu does
 //   walker.placeAt(x, z, yawDegrees, pitchDegrees, under);    // put the body somewhere at once
 //   walker.P                                // the body: x, z, gy (the ground under it), y (eased toward gy), yaw, pitch (radians)
-//   walker.mode                             // 'intro' (the title; the site moves the camera) or 'walk'; setMode(m) changes it
+//   walker.mode                             // 'walk', once land() has been called; before that 'intro'. setMode(m) changes it: a site may use 'intro' for a camera of its own
 //   walker.tryMove(dx, dz), walker.resolve(x, z, y), walker.floorAt(x, z, y), walker.keys, walker.closePlaces(), walker.refreshHint()
 //
 // The world. A collider is a box { x0, x1, z0, z1, y0, y1 } or a post
@@ -42,7 +41,7 @@
 // up from y could reach, or -Infinity. What "the ground" is beyond that is
 // the site's to say, in ground(): floors over terrain, floors only, and so on.
 //
-// The page: `enter` is the button on the title card; `placesBtn` opens the
+// The page: `placesBtn` opens the
 // menu `places` (an empty, hidden element, filled here); `fsBtn` is the Full
 // screen button, hidden where the browser has no full screen; `hint` shows
 // how to walk until the visitor has; `fade` gets the class "on" to hide a
@@ -71,7 +70,6 @@ const WWWAD_WALK_CSS = `
 :where(.wwwad-places[hidden]) { display: none; }
 :where(.wwwad-places) button { text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 9px; }
 :where(.wwwad-places) button:hover { background: var(--wwwad-hover, rgba(244, 244, 244, 0.12)); }
-:where(.wwwad-places) button.alt { color: var(--wwwad-accent, #ffb347); border-top: 1px solid var(--wwwad-edge, rgba(244, 244, 244, 0.25)); border-radius: 0 0 9px 9px; margin-top: 4px; }
 :where(.wwwad-hint) { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 999px; background: var(--wwwad-panel, rgba(20, 20, 24, 0.72));
   color: var(--wwwad-dim, rgba(244, 244, 244, 0.75)); font-size: 13px; text-align: center; pointer-events: none; transition: opacity 0.8s ease; }
 :where(.wwwad-hint.gone) { opacity: 0; }
@@ -90,7 +88,7 @@ function wwwadWalk(o) {
   const keys = new Set(), input = { moved: false };
   const stick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: -1, x: 0, y: 0, mouse: false, travel: 0 };
   const TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
-  const walker = { P, keys, input, mode: 'intro', startPlace: 0, hintGone: false, body };      // startPlace: where Enter puts you: the first place, unless the site says another
+  const walker = { P, keys, input, mode: 'intro', startPlace: 0, hintGone: false, body };      // startPlace: where the visitor starts: the first place, unless the site says another
   const stand = o.stand || o.ground;
   if (!document.getElementById('wwwad-walk-css')) { const style = document.createElement('style'); style.id = 'wwwad-walk-css'; style.textContent = WWWAD_WALK_CSS; document.head.prepend(style); }       // first in the head, so the page's own rules come later
   for (const k of ['places', 'hint', 'fade', 'joy', 'knob']) el[k].classList.add('wwwad-' + k);
@@ -221,14 +219,13 @@ function wwwadWalk(o) {
 
   // --- places and the controls around the view ---------------------------------------------
   function setMode(m) { walker.mode = m; document.body.dataset.mode = m; }
-  function goTo(i) {
+  function land(i) {                                       // put the visitor at a place, walking. A site calls this once the scene is ready.
+    const p = o.places[i]; placeAt(p[1], p[2], p[3], p[4], p[5]); if (o.onPlace) o.onPlace(i); setMode('walk');
+    if (o.onMode) o.onMode();
+  }
+  function goTo(i) {                                       // the same from the menu: behind a short fade
     el.fade.classList.add('on');
-    setTimeout(() => {
-      if (i < 0) { setMode('intro'); if (document.pointerLockElement) document.exitPointerLock(); if (o.onIntro) o.onIntro(); }
-      else { const p = o.places[i]; placeAt(p[1], p[2], p[3], p[4], p[5]); if (o.onPlace) o.onPlace(i); setMode('walk'); }
-      if (o.onMode) o.onMode();
-      el.fade.classList.remove('on');
-    }, TEST ? 0 : 260);
+    setTimeout(() => { land(i); el.fade.classList.remove('on'); }, TEST ? 0 : 260);
     closePlaces();
   }
   function closePlaces() { el.places.hidden = true; el.placesBtn.setAttribute('aria-expanded', 'false'); }
@@ -239,9 +236,7 @@ function wwwadWalk(o) {
   function bindUI() {
     const menu = el.places;
     o.places.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = p[0]; b.addEventListener('click', () => goTo(i)); menu.appendChild(b); });
-    const over = document.createElement('button'); over.type = 'button'; over.textContent = o.overview || 'Back to the title'; over.className = 'alt'; over.addEventListener('click', () => goTo(-1)); menu.appendChild(over);
     el.placesBtn.addEventListener('click', () => { menu.hidden = !menu.hidden; el.placesBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
-    el.enter.addEventListener('click', () => { goTo(walker.startPlace); view.focus({ preventScroll: true }); });
     const fs = el.fsBtn;
     if (!document.fullscreenEnabled) fs.hidden = true;
     const showFs = () => fs.setAttribute('aria-pressed', String(!!document.fullscreenElement)); showFs();      // the button stays lit while the page is full screen, however it got there or left
@@ -260,5 +255,5 @@ function wwwadWalk(o) {
     return { x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.gy.toFixed(2), reached: Math.hypot(to[0] - P.x, to[1] - P.z) < 0.3 };
   }
 
-  return Object.assign(walker, { resolve, floorAt, tryMove, placeAt, step, setMode, goTo, closePlaces, refreshHint, walkLine, bind() { bindInput(); bindUI(); } });
+  return Object.assign(walker, { resolve, floorAt, tryMove, placeAt, step, setMode, land, goTo, closePlaces, refreshHint, walkLine, bind() { bindInput(); bindUI(); } });
 }
