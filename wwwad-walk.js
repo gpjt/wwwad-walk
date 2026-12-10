@@ -182,7 +182,7 @@ function wwwadWalk(o) {
 
     const joy = el.joy, knob = el.knob;
     // A drag on the view is ours, never the browser's. iPhones turn a downward drag into a gesture of their own (pull to reload; in some
-    // browsers, putting the page away), which made walking backwards impossible there (found by a friend on an iPhone, 10 December 2026).
+    // browsers, putting the page away), which made walking backwards impossible there (found by a friend on an iPhone, 10 December 2026, and confirmed cured there).
     // `touch-action: none` on the view and preventDefault on pointerdown do not stop that on iOS; refusing the touch events themselves does.
     // They must be registered as not passive, or preventDefault is ignored. Pointer events still arrive.
     for (const type of ['touchstart', 'touchmove']) view.addEventListener(type, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
