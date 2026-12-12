@@ -264,3 +264,5 @@ function wwwadWalk(o) {
 
   return Object.assign(walker, { resolve, floorAt, tryMove, placeAt, step, setMode, land, goTo, closePlaces, refreshHint, walkLine, bind() { bindInput(); bindUI(); } });
 }
+
+if (typeof module === 'object' && module.exports) module.exports = { wwwadWalk };

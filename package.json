@@ -1,0 +1,10 @@
+{
+  "name": "wwwad-walk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "World-wide WAD walking: a first-person body and its collisions, input, the Places menu and the controls round the view. For sites whose visitors walk.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --check wwwad-walk.js && node --test test/walk.test.cjs"
+  }
+}
