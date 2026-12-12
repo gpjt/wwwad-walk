@@ -178,7 +178,9 @@ function wwwadWalk(o) {
       if (e.code === 'Escape') closePlaces();
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
-    addEventListener('blur', () => keys.clear());
+    // Let go of the keys when the page is left, and again when the browser brings it back: a key held while walking through a portal is let up on
+    // another page, and the Back button can restore this one as it was, still walking.
+    for (const type of ['blur', 'pagehide', 'pageshow']) addEventListener(type, () => keys.clear());
 
     const joy = el.joy, knob = el.knob;
     // A drag on the view is ours, never the browser's. iPhones turn a downward drag into a gesture of their own (pull to reload; in some
