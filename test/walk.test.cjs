@@ -191,3 +191,18 @@ test('the Places menu lists the places, opens and closes, and jumps', async () =
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual([placed.at(-1), walker.P.x, walker.P.gy, el.places.hidden], [1, -12, 2, true]);
 });
+
+test('a place named in offMenu is left out of the menu but can still be landed at, and the menu still jumps to the right places', async () => {
+  const { walker, el, placed } = world({ offMenu: ['On the platform'] });
+  walker.bind(); walker.land(0);
+  assert.deepEqual(el.places.children.map((b) => b.textContent), ['Start', 'Under the platform']);
+  el.placesBtn.click(); el.places.children[1].click();                 // the second button is the third place
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([placed.at(-1), walker.P.gy], [2, 0]);
+  walker.land(1);                                                      // as a link that names the hidden place would
+  assert.deepEqual([placed.at(-1), walker.P.x, walker.P.gy], [1, -12, 2]);
+});
+
+test('offMenu naming something that is not a place is refused, so that a misspelt name cannot put a place back in the menu unnoticed', () => {
+  assert.throws(() => world({ offMenu: ['On the platfrom'] }).walker.bind(), /not one of the places/);
+});

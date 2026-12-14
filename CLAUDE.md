@@ -3,7 +3,7 @@
 The walking library for World-wide WAD sites whose visitors go on foot.
 One file, `wwwad-walk.js`; the comment at its top says what a site gives
 it and what it gives back. The project's design decisions are recorded
-in `docs/DESIGN.md` of the `world-wide-wad` repository (decision 16 is
+in `DESIGN.md` of the `world-wide-wad` repository (decision 16 is
 why walking is shared and rendering is not).
 
 ## State of the repo

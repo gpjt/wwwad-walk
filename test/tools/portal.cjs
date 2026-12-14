@@ -52,7 +52,7 @@ function standIn(name) {
   await fresh(here.http);
   const arrivals = JSON.parse(fs.readFileSync(SITE.place, 'utf8')).arrivals;
   const places = await page.evaluate(() => __dbg.PLACES.map((p, i) => { __dbg.view({ place: i }); return { name: p[0], x: p[1], z: p[2], y: +__dbg.P.gy.toFixed(2), yaw: p[3] }; }));
-  check('place.json lists the same arrival points as the Places menu', arrivals.length === places.length && arrivals.every((a, i) => a.name === places[i].name && a.p[0] === places[i].x && a.p[2] === places[i].z && Math.abs(a.p[1] - places[i].y) < 0.05 && a.yaw === places[i].yaw), { arrivals, places });
+  check('place.json lists the same arrival points as the page has places, in the menu or not', arrivals.length === places.length && arrivals.every((a, i) => a.name === places[i].name && a.p[0] === places[i].x && a.p[2] === places[i].z && Math.abs(a.p[1] - places[i].y) < 0.05 && a.yaw === places[i].yaw), { arrivals, places });
 
   // --- each portal: stand a few metres short of it facing it, and walk ---
   const through = async (what, first, start, sign, to, slug, back, at, y) => {

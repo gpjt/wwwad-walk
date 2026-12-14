@@ -55,7 +55,7 @@ const near = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
   check('phone: a server answered, and nothing asks for a name yet', (await until(phone, 'document.body.dataset.net === "watch"')) && (await phone.evaluate(() => document.getElementById('who').hidden)));
   const arrivals = JSON.parse(fs.readFileSync(PLACE, 'utf8')).arrivals;
   const places = await desk.evaluate(() => __dbg.PLACES.map((p) => ({ name: p[0], x: p[1], z: p[2], yaw: p[3], y: __dbg.floorAt(p[1], p[2], p[5] === undefined ? 1e9 : p[5]) })));       // p[5]: for a place under a roof (Hainmoor's barrow), the height to look for the floor below
-  check('place.json lists the same arrival points as the Places menu', arrivals.length === places.length && arrivals.every((a, i) => a.name === places[i].name && a.p[0] === places[i].x && a.p[2] === places[i].z && Math.abs(a.p[1] - places[i].y) < 0.05 && a.yaw === places[i].yaw), { arrivals, places });
+  check('place.json lists the same arrival points as the page has places, in the menu or not', arrivals.length === places.length && arrivals.every((a, i) => a.name === places[i].name && a.p[0] === places[i].x && a.p[2] === places[i].z && Math.abs(a.p[1] - places[i].y) < 0.05 && a.yaw === places[i].yaw), { arrivals, places });
   await phone.screenshot({ path: path.join(SHOTS, 'presence_phone_title.jpg'), type: 'jpeg', quality: 85 });
 
   console.log('--- watching');

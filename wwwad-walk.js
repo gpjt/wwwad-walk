@@ -15,7 +15,9 @@
 //     body: { radius: 0.38, step: 0.5, drop: 0.95, eye: 1.68 },     // metres: how wide, how high a step up, how far a step down, and where the eyes are
 //     speed: { walk: 2.7, run: 5.6 },       // metres a second
 //     start: { x, z, yaw },                 // where the body is before anyone has entered (yaw in radians)
-//     places: [[name, x, z, yawDegrees, pitchDegrees, under], ...],   // the Places menu. under: optional, a height to look for the floor beneath (a spot under a roof)
+//     places: [[name, x, z, yawDegrees, pitchDegrees, under], ...],   // where a visitor can be put: the Places menu, and land(i). under: optional, a height to look for the floor beneath (a spot under a roof)
+//     offMenu: ['Lake gate'],               // optional: names of places to leave out of the Places menu. They can still be landed at, so a link can lead to one.
+//                                           // Whether a place by a portal is in the menu is the site's choice: in it, a portal is one click away; out of it, portals are found by walking.
 //     elements: { placesBtn, places, fsBtn, hint, fade, joy, knob },   // see "The page" below
 //     alsoButtons: [soundBtn],              // optional: other buttons that should hand the keyboard back to the view after a click
 //     reduced: false,                       // true to leave out the bob of the head (prefers-reduced-motion)
@@ -242,7 +244,12 @@ function wwwadWalk(o) {
   }
   function bindUI() {
     const menu = el.places;
-    o.places.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = p[0]; b.addEventListener('click', () => goTo(i)); menu.appendChild(b); });
+    const offMenu = o.offMenu || [];
+    for (const name of offMenu) if (!o.places.some((p) => p[0] === name)) throw new Error('wwwadWalk: offMenu names "' + name + '", which is not one of the places');
+    o.places.forEach((p, i) => {                           // a button for each place in the menu; i is the place's number among all the places, in the menu or not
+      if (offMenu.includes(p[0])) return;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = p[0]; b.addEventListener('click', () => goTo(i)); menu.appendChild(b);
+    });
     el.placesBtn.addEventListener('click', () => { menu.hidden = !menu.hidden; el.placesBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
     const fs = el.fsBtn;
     if (!document.fullscreenEnabled) fs.hidden = true;

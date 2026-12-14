@@ -66,7 +66,9 @@ change to every walking site's tests.
   the left is the joystick, a drag on the right looks around.
 - `#hint` gains the class `gone` once the visitor has moved.
 - `#placesBtn` opens the menu `#places`, whose buttons are the places in
-  order.
+  order, less any the site leaves out of the menu (`offMenu`). The
+  third button must be the third place: keep places that are out of
+  the menu after the third.
 - `#fsBtn` the Full screen button, with `aria-pressed`, looking
   different while pressed.
 - `#fade` has the class `on` while the page is fading out to leave.
@@ -92,7 +94,7 @@ it); `data-net` is `watch` or `on` (core's visitors code sets it).
 
 - `P` the body: `x`, `z`, `gy` (the height of the ground under it),
   `yaw` and `pitch` in radians.
-- `PLACES` the places, each `[name, x, z, heading, pitch]`, with a sixth
+- `PLACES` all the places, in the menu or not, each `[name, x, z, heading, pitch]`, with a sixth
   value for a place under a roof: the height to look for the floor
   below.
 - `view({ place: i })` and `view({ walk: [x, z], yaw, pitch })` put the
