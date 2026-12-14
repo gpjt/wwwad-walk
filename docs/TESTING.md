@@ -1,0 +1,115 @@
+# Testing a site whose visitors walk
+
+The tools in `test/tools/` here check a walking site in a real browser:
+its controls, two visitors seeing each other, and its portals. They are
+built on `wwwad-core`'s tools (`docs/TESTING.md` there, which says what
+every site needs and what every page must provide). A site that depends
+on both libraries runs these from `node_modules`. This note is what they
+are and what else they need of a page.
+
+Written on 14 December 2026, when the tools were drawn out of the three
+walking sites, each of which had a copy. The lists below were made by
+reading what the tools touch.
+
+This repository's own test (`npm test`) is a different thing: the
+library's logic in Node, with no browser. Nothing here runs the tools
+below by itself, since that takes a site; they are exercised by the
+sites that use them.
+
+## The tools
+
+Run from the site's folder, usually as npm scripts.
+
+| Tool | What it does |
+|---|---|
+| `node node_modules/wwwad-walk/test/tools/prod.cjs [desktop\|touch]` | The page as published (core's checks), with real input between them: keys, the mouse and pointer lock, the touch joystick, the Full screen button. |
+| `node node_modules/wwwad-walk/test/tools/live.cjs [desktop\|touch]` | The page running its own frame loop: walking by keys and by joystick, turning by drag, a jump from the Places menu. |
+| `node node_modules/wwwad-walk/test/tools/presence.cjs` | Core's real server and two browsers, one desktop and one phone: watching, signing in, joining in, seeing each other move, names over heads, chat, a Places jump, leaving, and the server going away and coming back. |
+| `node node_modules/wwwad-walk/test/tools/portal.cjs` | The site's own side of each portal, with plain web servers standing in for the other sites: what the page says on coming up to it, the link it takes, the Back button, where a visitor from there arrives, and what the site does with a link's name and colour. |
+
+Walking routes need no tool of their own: they are expressions in a spec
+for core's `shot.cjs` that call the site's `__dbg.walk`, each with the
+end point it should reach.
+
+## What a site says about itself
+
+In `test/site.cjs`, beside what core's tools read (`name`, `flag`,
+`quick`):
+
+```js
+called: 'the palace',                       // in the wording of checks
+presence: {                                 // for presence.cjs
+  front: [0.6, -3], behind: [1.0, 1.5],     // two spots a few metres apart on open floor; from the second, heading 0 looks at the first
+  third: ['the great hall', [0, -27.2]],    // the third entry of the Places menu: what to call it, and where it is
+  phoneDensity: 1,                          // the phone's pixel density; 1 for a heavy scene
+  cfg: { q: { reflection: 128 } },          // optional: test settings that thin the scene out for two browsers at once
+},
+spots: { start: [0, 3.5], named: ['quay', [-1.5, 46.8]] },      // for portal.cjs: where a visitor with no link starts, and one place by its name in a link
+portals: [                                  // for portal.cjs, one entry a portal
+  { to: 'the street', key: 'amagasa',       // what to call the other site, and the name the page knows its address by
+    start: { walk: [0.4, 24], yaw: 0 },     // where to stand to walk in, as __dbg.view takes it; or { place: 'Catwalk', yaw: 180 }
+    sign: 'To Amagasa Street',              // what the page says on coming up to it
+    asks: 'catwalk',                        // the place the link asks the other site for
+    back: 'amagasa-door', at: [0, 18.5], y: 1.4 },      // the place here that the other site's portal asks for, and where it is
+],
+```
+
+## What a page must provide
+
+Beside what core's tools need. This is an interface: a change to it is a
+change to every walking site's tests.
+
+**Elements**, most of which `wwwadWalk` is given anyway:
+
+- `#view` the 3D view. It can take focus, takes pointer lock on a plain
+  click and not on a drag, and takes touch pointer events: a touch on
+  the left is the joystick, a drag on the right looks around.
+- `#hint` gains the class `gone` once the visitor has moved.
+- `#placesBtn` opens the menu `#places`, whose buttons are the places in
+  order.
+- `#fsBtn` the Full screen button, with `aria-pressed`, looking
+  different while pressed.
+- `#fade` has the class `on` while the page is fading out to leave.
+- `#door` says where a portal leads, as `To <label> · <host>`, and has
+  the class `on` while it has something to say.
+- `#who` with `#name`, `#swatches` (a button a colour) and a button
+  `.wwwad-go`; `#chat` and `#labels`: what core's visitors code and chat
+  box are given.
+- No element `#enter` or `#intro`: there is no title card.
+
+**On the body**: `data-mode` is `walk` while walking (wwwad-walk sets
+it); `data-net` is `watch` or `on` (core's visitors code sets it).
+
+**Test settings**, read from the site's flag:
+
+- `manual: false` the page runs its own frame loop.
+- `portals: true` a portal really leaves the page. Without it, under
+  test, walking into one does not.
+- `portalHref: { <key>: ':8766/' }` addresses for the portals, in place
+  of the ones built into the page.
+
+**`window.__dbg`**:
+
+- `P` the body: `x`, `z`, `gy` (the height of the ground under it),
+  `yaw` and `pitch` in radians.
+- `PLACES` the places, each `[name, x, z, heading, pitch]`, with a sixth
+  value for a place under a roof: the height to look for the floor
+  below.
+- `view({ place: i })` and `view({ walk: [x, z], yaw, pitch })` put the
+  visitor there, walking. A site may take more (Hainmoor takes `under`).
+- `walk(from, to, ...)` drives the body in a straight line and reports
+  where it ends: for route specs.
+- `floorAt(x, z, y)` the height of the ground there.
+- `keys` the walking library's set of held keys.
+- `net` what `wwwadVisitors` returned.
+- `visitors()` the other people the page knows of, each with `id`,
+  `name`, `colour`, `at`, `target` and `shown`.
+- `camera` the three.js camera.
+- `portalLeaving()` whether the page is on its way out through a portal
+  (`leaving` of what `wwwadPortals` returned).
+
+## What is not tested here
+
+The tools drive one desktop-sized and one phone-sized headless Chromium.
+Nothing here runs on a real phone, in another browser, or with more than
+two visitors.

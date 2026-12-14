@@ -13,6 +13,16 @@ why walking is shared and rendering is not).
   its own over putting it in `wwwad-core`, because core must not assume
   how visitors move (Nerathis swims), and over a general "utils"
   repository, which would collect whatever had no other home.
+- `test/tools/`: browser tests for a site that walks (`prod.cjs`,
+  `live.cjs`, `presence.cjs`, `portal.cjs`), here since 14 December 2026;
+  before that each walking site had a copy. They run from a site's
+  folder, read its `test/site.cjs`, and are built on
+  `wwwad-core/test/tools/`, which they find in the site's `node_modules`:
+  so they cannot be run from this repository, and `npm test` here does
+  not touch them. `docs/TESTING.md` lists what they need of a page.
+  **That list is an interface**: change the note with any change to what
+  a tool touches, and try the change in each walking site before
+  pinning. The library itself still has no dependency and no network.
 - `test/walk.test.cjs`: the body and its collisions, the keys and the
   Places menu, in a small invented world, in Node, with a stand-in for
   the few things of a page the library touches. It does not cover touch,

@@ -31,9 +31,16 @@ Under npm 12 the site needs `allow-git=all` in its `.npmrc`.
 
 Begun on 12 December 2026 by moving the library here, with its history,
 from the `world-wide-wad` repository, where it was written for three
-sites (a street, a palace and a moor) and is tested through their walking
-routes. Those sites are being moved to repositories of their own that
-depend on this one.
+sites (a street, a palace and a moor). Those sites now have repositories
+of their own that depend on this one.
+
+## Testing a site that walks
+
+`test/tools/` holds browser tests that a walking site runs against
+itself: the controls under real input, two visitors seeing each other,
+and the site's own side of its portals. They are built on wwwad-core's
+test tools, so a site that uses them depends on both. `docs/TESTING.md`
+says how to use them and what a page must provide.
 
 ## Commands
 
