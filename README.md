@@ -22,10 +22,16 @@ and joins `wwwad-walk.js` into its page when it builds, as it does core's
 client files:
 
 ```
-npm install "git+ssh://git@github.com/gpjt/wwwad-walk.git#<commit>"
+npm install "git+https://github.com/gpjt/wwwad-walk.git#<commit>"
 ```
 
 Under npm 12 the site needs `allow-git=all` in its `.npmrc`.
+
+No GitHub account or SSH key is needed: the repository is public. npm
+records the address in the site's `package.json` as
+`github:gpjt/wwwad-walk#<commit>` and in its lock file as an SSH
+address, and fetches over HTTPS all the same (tried on 15 December
+2026 with npm 11.8, a clean cache and SSH made to fail).
 
 ## Status
 
