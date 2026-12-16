@@ -93,7 +93,17 @@ function wwwadWalk(o) {
   const walker = { P, keys, input, mode: 'intro', startPlace: 0, hintGone: false, body };      // startPlace: where the visitor starts: the first place, unless the site says another
   const stand = o.stand || o.ground;
   if (!document.getElementById('wwwad-walk-css')) { const style = document.createElement('style'); style.id = 'wwwad-walk-css'; style.textContent = WWWAD_WALK_CSS; document.head.prepend(style); }       // first in the head, so the page's own rules come later
-  for (const k of ['places', 'hint', 'fade', 'joy', 'knob']) el[k].classList.add('wwwad-' + k);
+  // Give each its class with transitions off for that moment. Otherwise an
+  // element the page has not styled goes from its plain look to ours by
+  // our own transition: the fade sheet from opaque to clear, so that a
+  // page that starts quickly shows its first view fading in from dark.
+  for (const k of ['places', 'hint', 'fade', 'joy', 'knob']) {
+    const e = el[k], was = e.style.transition;
+    e.style.transition = 'none';
+    e.classList.add('wwwad-' + k);
+    void e.offsetWidth;                                    // reading this makes the browser take the new look in now, untransitioned
+    e.style.transition = was;
+  }
 
   // --- the body ----------------------------------------------------------------------
   function resolve(x, z, y) {                              // push the body out of anything solid at its height
