@@ -32,6 +32,9 @@
 //   walker.goTo(i);                         // the same behind a fade, as the Places menu does
 //   walker.placeAt(x, z, yawDegrees, pitchDegrees, under);    // put the body somewhere at once
 //   walker.P                                // the body: x, z, gy (the ground under it), y (eased toward gy), yaw, pitch (radians)
+//                                           // P.bob drives the small rise and fall of the view. It is not a count of strides: it grows by 1.9 for each metre moved
+//                                           // at the speed asked for, and the view dips once for every 2 of it. For anything that should keep time with the feet,
+//                                           // add up the distance between P's positions from frame to frame.
 //   walker.mode                             // 'walk', once land() has been called; before that 'intro'. setMode(m) changes it: a site may use 'intro' for a camera of its own
 //   walker.tryMove(dx, dz), walker.resolve(x, z, y), walker.floorAt(x, z, y), walker.keys, walker.closePlaces(), walker.refreshHint()
 //
@@ -272,11 +275,13 @@ function wwwadWalk(o) {
     refreshHint();
   }
 
-  // For tests: drive the real body in a straight line and report where it ends up.
+  // For tests: drive the real body in a straight line and report where it ends up. y0 is the height it set off from: the highest
+  // floor at `from`, unless `under` says to look below a height. A route recorded with it fails plainly, at y0, when a floor is
+  // later built over its starting point.
   function walkLine(from, to, speed = speeds.walk, under, maxSteps = 4000) {
-    placeAt(from[0], from[1], 0, 0, under); let steps = 0;
+    placeAt(from[0], from[1], 0, 0, under); let steps = 0; const y0 = +P.gy.toFixed(2);
     for (; steps < maxSteps; steps++) { const dx = to[0] - P.x, dz = to[1] - P.z, d = Math.hypot(dx, dz); if (d < 0.25) break; const px = P.x, pz = P.z; tryMove(dx / d * speed / 60, dz / d * speed / 60); if (Math.hypot(P.x - px, P.z - pz) < 1e-4) break; }
-    return { x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.gy.toFixed(2), reached: Math.hypot(to[0] - P.x, to[1] - P.z) < 0.3 };
+    return { x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.gy.toFixed(2), reached: Math.hypot(to[0] - P.x, to[1] - P.z) < 0.3, y0 };
   }
 
   return Object.assign(walker, { resolve, floorAt, tryMove, placeAt, step, setMode, land, goTo, closePlaces, refreshHint, walkLine, bind() { bindInput(); bindUI(); } });

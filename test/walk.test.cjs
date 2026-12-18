@@ -109,6 +109,14 @@ test('a step no higher than the body can climb is climbed, and a higher one is n
   assert.equal(walker.P.gy, 1.2, 'though a visitor put on top of it stands there');
 });
 
+test('a line says the height it set off from: the highest floor there, or the one below the height given', () => {
+  const { walker } = world();
+  const down = walker.walkLine([-12, 0], [-4, 0]);         // down the ramp
+  assert.deepEqual([down.y0, down.y], [2, 0], 'on the platform, when the line does not say, wherever it ends');
+  assert.equal(walker.walkLine([-12, 0], [-12, 1], undefined, 0).y0, 0, 'on the ground under it, when the line asks for that');
+  assert.equal(walker.walkLine([0, 0], [0, 6]).y0, 0);
+});
+
 test('a ramp is climbed, and the drop at the top is refused', () => {
   const { walker } = world();
   const up = walker.walkLine([-4, 0], [-12, 0]);

@@ -1,6 +1,7 @@
 // Live-loop check: the page runs its own frame loop; we press the real button and feed real input events. No server.
 //   node node_modules/wwwad-walk/test/tools/live.cjs [desktop|touch] ['{"extra": "test settings"}']       (from a site's folder)
 // What the page must provide is in this repository's docs/TESTING.md.
+const fs = require('fs');
 const path = require('path');
 const { site, launch, serve, watch, checker } = require('wwwad-core/test/tools/browser.cjs');
 (async () => {
@@ -18,6 +19,12 @@ const { site, launch, serve, watch, checker } = require('wwwad-core/test/tools/b
   const state = () => page.evaluate(() => ({ t: +performance.now().toFixed(0), mode: document.body.dataset.mode, x: +__dbg.P.x.toFixed(2), z: +__dbg.P.z.toFixed(2), yaw: +(__dbg.P.yaw * 180 / Math.PI).toFixed(1), pitch: +(__dbg.P.pitch * 180 / Math.PI).toFixed(1), hint: document.getElementById('hint').className }));
   let s = await state(), prev; console.log('after load', JSON.stringify(s));
   check('loads straight into walking, with no title card', s.mode === 'walk' && !(await page.evaluate(() => !!document.getElementById('enter') || !!document.getElementById('intro'))), s);
+  // The same check as presence.cjs and portal.cjs make, here as well because this tool is quick and those are not: a floor built
+  // over a place moves the place up to it, unless the place says which floor it means, and place.json is then wrong.
+  const arrivals = JSON.parse(fs.readFileSync(scene.place, 'utf8')).arrivals;
+  const places = await page.evaluate(() => __dbg.PLACES.map((p) => ({ name: p[0], x: p[1], z: p[2], yaw: p[3], y: __dbg.floorAt(p[1], p[2], p[5] === undefined ? 1e9 : p[5]) })));
+  const wrong = places.map((p, i) => { const a = arrivals[i]; return a && a.name === p.name && a.p[0] === p.x && a.p[2] === p.z && Math.abs(a.p[1] - p.y) < 0.05 && a.yaw === p.yaw ? null : { place: p, 'place.json': a || 'nothing' }; }).filter(Boolean);
+  check('place.json lists the same arrival points as the page has places, in the menu or not', arrivals.length === places.length && !wrong.length, wrong.length ? wrong : { 'place.json': arrivals.length, page: places.length });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(scene.shots, touch ? 'live_touch_start.jpg' : 'live_start.jpg'), type: 'jpeg', quality: 85 });
   await page.waitForTimeout(1200);

@@ -23,13 +23,17 @@ Run from the site's folder, usually as npm scripts.
 | Tool | What it does |
 |---|---|
 | `node node_modules/wwwad-walk/test/tools/prod.cjs [desktop\|touch]` | The page as published (core's checks), with real input between them: keys, the mouse and pointer lock, the touch joystick, the Full screen button. |
-| `node node_modules/wwwad-walk/test/tools/live.cjs [desktop\|touch]` | The page running its own frame loop: walking by keys and by joystick, turning by drag, a jump from the Places menu. |
+| `node node_modules/wwwad-walk/test/tools/live.cjs [desktop\|touch]` | The page running its own frame loop: walking by keys and by joystick, turning by drag, a jump from the Places menu. Also that `place.json` lists the page's places, each at the height the page puts it (since 18 December 2026: until then only the two slow tools below checked it). |
 | `node node_modules/wwwad-walk/test/tools/presence.cjs` | Core's real server and two browsers, one desktop and one phone: watching, signing in, joining in, seeing each other move, names over heads, chat, a Places jump, leaving, and the server going away and coming back. |
 | `node node_modules/wwwad-walk/test/tools/portal.cjs` | The site's own side of each portal, with plain web servers standing in for the other sites: what the page says on coming up to it, the link it takes, the Back button, where a visitor from there arrives, and what the site does with a link's name and colour. |
 
 Walking routes need no tool of their own: they are expressions in a spec
 for core's `shot.cjs` that call the site's `__dbg.walk`, each with the
-end point it should reach.
+end point it should reach. What a walk reports also has `y0`, the
+height it set off from (since 18 December 2026): the highest floor at
+its starting point, unless the route says which it means. A route
+recorded before then has no `y0` in its expectation and is checked as
+it always was.
 
 ## What a site says about itself
 
@@ -100,7 +104,7 @@ it); `data-net` is `watch` or `on` (core's visitors code sets it).
 - `view({ place: i })` and `view({ walk: [x, z], yaw, pitch })` put the
   visitor there, walking. A site may take more (Hainmoor takes `under`).
 - `walk(from, to, ...)` drives the body in a straight line and reports
-  where it ends: for route specs.
+  where it ends, and the height it set off from: for route specs.
 - `floorAt(x, z, y)` the height of the ground there.
 - `keys` the walking library's set of held keys.
 - `net` what `wwwadVisitors` returned.
