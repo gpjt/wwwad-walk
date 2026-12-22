@@ -65,9 +65,12 @@ const near = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
   check('a watcher is offered a way to sign in, and no Chat button', (await shown(desk, '#chat .wwwad-join')) && (await desk.textContent('#chat .wwwad-join')) === 'Sign in with Google' && !(await shown(desk, '#chat .wwwad-button')) && !(await shown(desk, '#who')));
   // Press the button and wait to be back: to this site's server, to the stand-in for Google, back to the server, and the page loads again.
   // (Signing out is the same trip without Google: pass it as the third argument.)
+  // Leaving a heavy scene can take a browser that draws in software a good while, with two of them at it: the press (LONG,
+  // where signIn is called) and the answer are each given as long as the page is given to come back.
+  const LONG = { timeout: 120000 };
   async function signIn(page, press, pressToSignOut) {
     await page.evaluate(() => { window.__before = true; });
-    const back = page.waitForResponse((r) => r.url().includes(pressToSignOut ? '/auth/signout' : '/auth/google/callback'), { timeout: 30000 });
+    const back = page.waitForResponse((r) => r.url().includes(pressToSignOut ? '/auth/signout' : '/auth/google/callback'), LONG);
     await (pressToSignOut || press)(); await back;
     for (let tries = 0; ; tries++) {
       try { await page.waitForFunction('window.__ready === true && !window.__before', null, { timeout: 120000 }); return; }
@@ -80,7 +83,7 @@ const near = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
 
   console.log('--- joining in');
   await desk.evaluate((at) => __dbg.view({ walk: at, yaw: 90 }), AT.behind);       // somewhere other than where the page starts her
-  await signIn(desk, () => desk.click('#chat .wwwad-join'));
+  await signIn(desk, () => desk.click('#chat .wwwad-join', LONG));
   check('desktop: back from signing in, and the address says nothing of it', await until(desk, 'document.body.dataset.net === "watch"') && (await desk.evaluate(() => location.hash)) === '', await desk.evaluate(() => location.href));
   let d = await see(desk);
   check('desktop: she is put back where she stood', near(d.me, AT.behind, 0.05), d.me);
@@ -110,7 +113,7 @@ const near = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
   await phone.screenshot({ path: path.join(SHOTS, 'presence_phone_watching.jpg'), type: 'jpeg', quality: 88 });
 
   console.log('--- the phone joins in');
-  await signIn(phone, () => phone.tap('#chat .wwwad-join'));
+  await signIn(phone, () => phone.tap('#chat .wwwad-join', LONG));
   check('phone: back from signing in, the panel is up', await until(phone, '!document.getElementById("who").hidden'));
   await phone.screenshot({ path: path.join(SHOTS, 'presence_phone_join.jpg'), type: 'jpeg', quality: 88 });
   await phone.fill('#name', HOSTILE_NAME); await phone.tap('#swatches button:nth-child(4)');
@@ -216,10 +219,10 @@ const near = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
   check('desktop: and she is still a denizen', await until(desk, 'document.body.dataset.net === "on" && __dbg.visitors().length === 1'));
   d = await see(desk);
   await desk.click('#chat .wwwad-me');
-  await signIn(desk, null, () => desk.click('#who .wwwad-out'));
+  await signIn(desk, null, () => desk.click('#who .wwwad-out', LONG));
   check('desktop: signing out brings her back a watcher, where she stood, with sign-in on offer', (await until(desk, 'document.body.dataset.net === "watch" && document.querySelector("#chat .wwwad-join").textContent === "Sign in with Google"')) && near((await see(desk)).me, d.me, 0.05), await see(desk));
   check('phone sees her go', await until(phone, '__dbg.visitors().length === 0'));
-  await signIn(desk, () => desk.click('#chat .wwwad-join'));
+  await signIn(desk, () => desk.click('#chat .wwwad-join', LONG));
   check('desktop: signing in again asks who she wants to be', await until(desk, '!document.getElementById("who").hidden'));
   await desk.fill('#name', 'Ada'); await desk.press('#name', 'Enter');
   check('desktop joins in again and the phone sees her', await until(phone, '__dbg.visitors().length === 1 && __dbg.visitors()[0].name === "Ada"'));

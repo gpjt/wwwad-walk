@@ -58,6 +58,29 @@ portals: [                                  // for portal.cjs, one entry a porta
 ],
 ```
 
+**When two copies of the scene are too much for the machine.**
+`presence.cjs`, and core's `voice.cjs`, each run two browsers that
+draw in software, and a heavy scene can leave them so short of time
+that a press on "Sign in with Google" is not answered before the test
+gives up. Each tool gives that press and its answer two minutes
+(`presence.cjs` since 22 December 2026: thirty seconds until then).
+If that is not enough, or the test is too slow to live with, what a
+site can do, cheapest first:
+
+- `phoneDensity: 1`, so that the phone draws a quarter of the pixels.
+- Test settings in `cfg` that thin the scene out, as the palace's
+  smaller reflection does above.
+- A test setting of the site's own that makes the page draw less
+  often and do everything else as usual. One site with a busy town
+  found that a lower density made no difference on a slow machine,
+  and that this did: its frame loop moves the visitor, plays its
+  sound and talks to the server on every frame, and draws the scene
+  only once every second and a half when the setting asks
+  (`cfg: { drawInterval: 1500 }`, a name of its own choosing, read in
+  its own frame loop). Ask for such a setting under `presence` and
+  `voice` only. The other tools look at what is drawn, or drive the
+  page a frame at a time, and must see the page as visitors have it.
+
 ## What a page must provide
 
 Beside what core's tools need. This is an interface: a change to it is a
