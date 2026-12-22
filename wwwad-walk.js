@@ -19,7 +19,9 @@
 //     offMenu: ['Lake gate'],               // optional: names of places to leave out of the Places menu. They can still be landed at, so a link can lead to one.
 //                                           // Whether a place by a portal is in the menu is the site's choice: in it, a portal is one click away; out of it, portals are found by walking.
 //     elements: { placesBtn, places, fsBtn, hint, fade, joy, knob },   // see "The page" below
-//     alsoButtons: [soundBtn],              // optional: other buttons that should hand the keyboard back to the view after a click
+//     alsoButtons: [mapBtn],                // optional: other buttons of your own that should hand the keyboard back to the view after a
+//                                           // click. Not wwwad-core's sound controls: they hand it back themselves (their `refocus`). An
+//                                           // entry that is not an element is refused: a button taken out of the page must come out of here
 //     reduced: false,                       // true to leave out the bob of the head (prefers-reduced-motion)
 //     test: false,                          // true under a test: no fades, no pointer lock
 //     canChat: () => false, openChat() {},  // optional: Enter or T opens the site's chat box while canChat() is true
@@ -270,6 +272,9 @@ function wwwadWalk(o) {
     document.addEventListener('fullscreenchange', showFs);
     // After a mouse click or a tap on one of these, give the keyboard back to the view. Otherwise the button keeps the focus, and the
     // browser rings it as soon as a walking key is pressed. Reached with Tab and pressed from the keyboard (detail 0), it keeps focus and its ring.
+    // A button that has been taken out of the page leaves nothing here to listen to. Said in words, since the page would
+    // otherwise stop as it starts with an error that names no button.
+    for (const b of o.alsoButtons || []) if (!b || typeof b.addEventListener !== 'function') throw new Error('wwwadWalk: alsoButtons has an entry that is not an element of the page. If its button was removed, take it out of alsoButtons too');
     for (const b of [...(o.alsoButtons || []), fs]) b.addEventListener('click', (e) => { if (e.detail > 0) view.focus({ preventScroll: true }); });
     fs.addEventListener('click', () => { try { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* frame may refuse */ } });
     refreshHint();

@@ -214,3 +214,7 @@ test('a place named in offMenu is left out of the menu but can still be landed a
 test('offMenu naming something that is not a place is refused, so that a misspelt name cannot put a place back in the menu unnoticed', () => {
   assert.throws(() => world({ offMenu: ['On the platfrom'] }).walker.bind(), /not one of the places/);
 });
+
+test('an entry of alsoButtons that is not an element is refused in words, as when its button has been taken out of the page', () => {
+  assert.throws(() => world({ alsoButtons: [null] }).walker.bind(), /alsoButtons has an entry that is not an element/);
+});
