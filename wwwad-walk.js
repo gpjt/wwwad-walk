@@ -23,7 +23,7 @@
 //                                           // click. Not wwwad-core's sound controls: they hand it back themselves (their `refocus`). An
 //                                           // entry that is not an element is refused: a button taken out of the page must come out of here
 //     reduced: false,                       // true to leave out the bob of the head (prefers-reduced-motion)
-//     test: false,                          // true under a test: no fades, no pointer lock
+//     test: false,                          // true under a test: no fades
 //     canChat: () => false, openChat() {},  // optional: Enter or T opens the site's chat box while canChat() is true
 //     onPlace(i) { ... },                   // the visitor has just been put at place i, before they are shown it
 //     onMode() { ... },                     // the mode has changed (the site may want a different field of view)
@@ -93,7 +93,7 @@ function wwwadWalk(o) {
   const start = o.start || {};
   const P = { x: start.x || 0, z: start.z || 0, gy: 0, y: 0, yaw: start.yaw || 0, pitch: 0, vx: 0, vz: 0, bob: 0 };
   const keys = new Set(), input = { moved: false };
-  const stick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: -1, x: 0, y: 0, mouse: false, travel: 0 };
+  const stick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: -1, x: 0, y: 0 };
   const TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
   const walker = { P, keys, input, mode: 'intro', startPlace: 0, hintGone: false, body };      // startPlace: where the visitor starts: the first place, unless the site says another
   const stand = o.stand || o.ground;
@@ -209,23 +209,21 @@ function wwwadWalk(o) {
       if (walker.mode !== 'walk') return;
       view.focus({ preventScroll: true }); closePlaces();
       if (e.pointerType === 'mouse') {
-        look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.mouse = true; look.travel = 0;
+        look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY;
       } else if (e.clientX < innerWidth * 0.45 && stick.id < 0) {
         stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = stick.y = 0;
         joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; joy.classList.add('on'); knob.style.transform = 'translate(-50%,-50%)';
-      } else if (look.id < 0) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.mouse = false; }
+      } else if (look.id < 0) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
       try { view.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
       e.preventDefault();
     });
     view.addEventListener('pointermove', (e) => {
       if (walker.mode !== 'walk') return;
-      if (document.pointerLockElement === view) { turn(e.movementX, e.movementY, 0.0021); return; }
       if (e.pointerId === stick.id) {
         const R = 56; let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy);
         if (d > R) { dx *= R / d; dy *= R / d; }
         stick.x = dx / R; stick.y = dy / R; knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       } else if (e.pointerId === look.id) {
-        look.travel += Math.abs(e.clientX - look.x) + Math.abs(e.clientY - look.y);
         turn(e.clientX - look.x, e.clientY - look.y, e.pointerType === 'mouse' ? 0.0032 : 0.0046); look.x = e.clientX; look.y = e.clientY;
       }
     });
@@ -234,10 +232,8 @@ function wwwadWalk(o) {
       if (e.pointerId === look.id) look.id = -1;
     };
     view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
-    view.addEventListener('click', () => {                 // a plain mouse click (not the end of a drag) captures the pointer for free looking; Esc lets go
-      if (walker.mode !== 'walk' || !look.mouse || look.travel > 6 || TEST || !view.requestPointerLock || document.pointerLockElement === view) return;
-      try { const r = view.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* frame may refuse */ }
-    });
+    // The mouse looks around while a button is held, and never otherwise: the view does not take hold of the pointer on a click
+    // (the browser's pointer lock). It did until 22 December 2026, and was only ever set off by accident.
     view.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -255,7 +251,7 @@ function wwwadWalk(o) {
   function closePlaces() { el.places.hidden = true; el.placesBtn.setAttribute('aria-expanded', 'false'); }
   function refreshHint() {                                 // how to walk, until the visitor has; and how to chat, while they can
     if (walker.hintGone) return;
-    el.hint.textContent = TOUCH ? 'Left thumb walks, right thumb looks' : 'W A S D or arrows to walk, drag to look (or click to hold the view), Shift to hurry' + (o.canChat && o.canChat() ? ', Enter to chat' : '');
+    el.hint.textContent = TOUCH ? 'Left thumb walks, right thumb looks' : 'W A S D or arrows to walk, drag to look, Shift to hurry' + (o.canChat && o.canChat() ? ', Enter to chat' : '');
   }
   function bindUI() {
     const menu = el.places;

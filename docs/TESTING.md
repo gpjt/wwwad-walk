@@ -22,7 +22,7 @@ Run from the site's folder, usually as npm scripts.
 
 | Tool | What it does |
 |---|---|
-| `node node_modules/wwwad-walk/test/tools/prod.cjs [desktop\|touch]` | The page as published (core's checks), with real input between them: keys, the mouse and pointer lock, the touch joystick, the Full screen button. |
+| `node node_modules/wwwad-walk/test/tools/prod.cjs [desktop\|touch]` | The page as published (core's checks), with real input between them: keys, the mouse, the touch joystick, the Full screen button. |
 | `node node_modules/wwwad-walk/test/tools/live.cjs [desktop\|touch]` | The page running its own frame loop: walking by keys and by joystick, turning by drag, a jump from the Places menu. Also that `place.json` lists the page's places, each at the height the page puts it (since 18 December 2026: until then only the two slow tools below checked it). |
 | `node node_modules/wwwad-walk/test/tools/presence.cjs` | Core's real server and two browsers, one desktop and one phone: watching, signing in, joining in, seeing each other move, names over heads, chat, a Places jump, leaving, and the server going away and coming back. |
 | `node node_modules/wwwad-walk/test/tools/portal.cjs` | The site's own side of each portal, with plain web servers standing in for the other sites: what the page says on coming up to it, the link it takes, the Back button, where a visitor from there arrives, and what the site does with a link's name and colour. |
@@ -88,9 +88,14 @@ change to every walking site's tests.
 
 **Elements**, most of which `wwwadWalk` is given anyway:
 
-- `#view` the 3D view. It can take focus, takes pointer lock on a plain
-  click and not on a drag, and takes touch pointer events: a touch on
-  the left is the joystick, a drag on the right looks around.
+- `#view` the 3D view. It can take focus, never takes pointer lock (a
+  drag with the mouse looks around; a plain click does nothing more
+  than give it the keyboard), and takes touch pointer events: a touch
+  on the left is the joystick, a drag on the right looks around.
+  Until 22 December 2026 a plain click took pointer lock, and the
+  tools checked that it did: a site's page and these tools must be of
+  the same commit of this library, as they are when both come from
+  `node_modules`.
 - `#hint` gains the class `gone` once the visitor has moved.
 - `#placesBtn` opens the menu `#places`, whose buttons are the places in
   order, less any the site leaves out of the menu (`offMenu`). The

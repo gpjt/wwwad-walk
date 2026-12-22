@@ -26,7 +26,7 @@ why walking is shared and rendering is not).
 - `test/walk.test.cjs`: the body and its collisions, the keys and the
   Places menu, in a small invented world, in Node, with a stand-in for
   the few things of a page the library touches. It does not cover touch,
-  the mouse, pointer lock or full screen, nor how walking feels. The
+  the mouse or full screen, nor how walking feels. The
   sites' own walking routes and browser tests are still the real check:
   after a change here, run them in a site before pinning it to the new
   commit.
