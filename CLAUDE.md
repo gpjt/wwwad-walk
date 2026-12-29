@@ -30,6 +30,10 @@ why walking is shared and rendering is not).
   sites' own walking routes and browser tests are still the real check:
   after a change here, run them in a site before pinning it to the new
   commit.
+- **The keys** (Giles, 29 December 2026, at a visitor's asking): W, A,
+  S and D walk, and the four arrow keys look, as dragging does. Until
+  then the up and down arrows walked. The hint a visitor is shown
+  says so.
 
 ## Commands
 

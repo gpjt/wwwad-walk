@@ -165,6 +165,29 @@ test('the keys walk the body the way it faces, and Shift hurries', () => {
   assert.equal(walker.hintGone, true, 'the hint goes once the visitor has walked');
 });
 
+test('the arrow keys look, all four, and do not walk', () => {
+  const { walker } = world();
+  walker.bind(); walker.land(0); walker.P.pitch = 0;
+  const run = (seconds) => { for (let i = 0; i < seconds * 60; i++) walker.step(1 / 60); };
+  const held = (code, seconds) => { fire('keydown', { code }); run(seconds); fire('keyup', { code }); };
+  const at = [walker.P.x, walker.P.z], yaw = walker.P.yaw;
+  held('ArrowUp', 0.5);
+  assert.ok(walker.P.pitch > 0.4 && walker.P.pitch < 0.8, 'up looks up: ' + walker.P.pitch);
+  held('ArrowDown', 1);
+  assert.ok(walker.P.pitch < -0.4 && walker.P.pitch > -0.8, 'down looks down: ' + walker.P.pitch);
+  held('ArrowDown', 3);
+  assert.ok(near(walker.P.pitch, -1.35), 'no further than a drag may: ' + walker.P.pitch);
+  held('ArrowUp', 5);
+  assert.ok(near(walker.P.pitch, 1.35), 'nor further up: ' + walker.P.pitch);
+  assert.equal(walker.P.yaw, yaw, 'up and down do not turn');
+  held('ArrowLeft', 0.5);
+  assert.ok(walker.P.yaw > yaw + 0.8, 'left turns left: ' + walker.P.yaw);
+  held('ArrowRight', 1);
+  assert.ok(walker.P.yaw < yaw - 0.8, 'right turns right: ' + walker.P.yaw);
+  assert.deepEqual([walker.P.x, walker.P.z], at, 'and none of the four has moved the body');
+  assert.equal(walker.hintGone, true, 'the hint goes once the visitor has looked about, as when they drag');
+});
+
 test('held keys are let go when the page is left and when it is brought back', () => {
   const { walker } = world();
   walker.bind(); walker.land(0);

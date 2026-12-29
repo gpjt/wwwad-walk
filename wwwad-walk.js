@@ -159,16 +159,19 @@ function wwwadWalk(o) {
     P.yaw = yawDeg * PI / 180; P.pitch = pitchDeg * PI / 180;
   }
   function turn(dx, dy, k) { P.yaw -= dx * k; P.pitch = clamp(P.pitch - dy * k, -1.35, 1.35); input.moved = true; }
+  const KEY_TURN = 1.9, KEY_TILT = 1.2;                    // radians a second, for the arrow keys: round, and up and down
 
   // Called every frame while walking: move the body as the keys and the joystick ask, and put the camera in its head.
   function step(dt) {
     let mx = stick.x, mz = -stick.y;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
+    if (keys.has('KeyW')) mz += 1;
+    if (keys.has('KeyS')) mz -= 1;
     if (keys.has('KeyD')) mx += 1;
     if (keys.has('KeyA')) mx -= 1;
-    if (keys.has('ArrowLeft')) P.yaw += dt * 1.9;
-    if (keys.has('ArrowRight')) P.yaw -= dt * 1.9;
+    // The arrow keys look, all four, as dragging does: W, A, S and D walk. (Up and down walked until 29 December 2026, as
+    // W and S do; a visitor asked that they look, and Giles agreed.)
+    const round = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), tilt = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
+    if (round || tilt) turn(round * KEY_TURN, tilt * KEY_TILT, dt);
     const mag = Math.hypot(mx, mz); if (mag > 1) { mx /= mag; mz /= mag; }
     const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.92;
     const speed = run ? speeds.run : speeds.walk, sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
@@ -251,7 +254,7 @@ function wwwadWalk(o) {
   function closePlaces() { el.places.hidden = true; el.placesBtn.setAttribute('aria-expanded', 'false'); }
   function refreshHint() {                                 // how to walk, until the visitor has; and how to chat, while they can
     if (walker.hintGone) return;
-    el.hint.textContent = TOUCH ? 'Left thumb walks, right thumb looks' : 'W A S D or arrows to walk, drag to look, Shift to hurry' + (o.canChat && o.canChat() ? ', Enter to chat' : '');
+    el.hint.textContent = TOUCH ? 'Left thumb walks, right thumb looks' : 'W A S D to walk, arrows or drag to look, Shift to hurry' + (o.canChat && o.canChat() ? ', Enter to chat' : '');
   }
   function bindUI() {
     const menu = el.places;
