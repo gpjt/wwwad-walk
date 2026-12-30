@@ -42,6 +42,7 @@ function world(extra = {}) {
     { x0: -10, x1: -6, z0: -2, z1: 2, y: (x) => (-6 - x) * 0.5 },      // the ramp up to it, from 0 at x = −6 to 2 at x = −10
     { x0: -2, x1: 2, z0: 6, z1: 10, y: 0.3, in: (x, z) => Math.hypot(x, z - 8) < 2 },      // a round dais
   ];
+  colliders.push(...(extra.more || []));
   const camera = { position: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, rotation: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } } };
   const el = { placesBtn: element('button'), places: element('nav'), fsBtn: element('button'), hint: element(), fade: element(), joy: element(), knob: element() };
   const view = element('canvas'), placed = [];
@@ -56,6 +57,9 @@ function world(extra = {}) {
   return { walker, camera, el, view, placed };
 }
 const near = (a, b, tolerance = 0.02) => Math.abs(a - b) <= tolerance;
+// The same world with something more that is solid: a sheet a millimetre thick across z, and a passage a metre wide along z at x = 40.
+const wwwadSheet = (z) => world({ more: [{ x0: -20, x1: 20, z0: z - 0.0005, z1: z + 0.0005, y0: 0, y1: 3 }] });
+const wwwadPassage = () => world({ more: [{ x0: 38, x1: 39.5, z0: -20, z1: 20, y0: 0, y1: 3 }, { x0: 40.5, x1: 42, z0: -20, z1: 20, y0: 0, y1: 3 }] });
 
 test('a line across open ground is walked to its end', () => {
   const { walker } = world();
@@ -186,6 +190,142 @@ test('the arrow keys look, all four, and do not walk', () => {
   assert.ok(walker.P.yaw < yaw - 0.8, 'right turns right: ' + walker.P.yaw);
   assert.deepEqual([walker.P.x, walker.P.z], at, 'and none of the four has moved the body');
   assert.equal(walker.hintGone, true, 'the hint goes once the visitor has looked about, as when they drag');
+});
+
+// --- a body of another shape: setBody -------------------------------------------------------------------------------------------
+// The cat of these tests is 1.3 m long, with its eyes 0.5 m ahead of its middle and 0.57 m up. North is -z, the way yaw 0 faces.
+const CAT = { eye: [0, 0.57, 0.5], fore: 0.65, aft: 0.65 };
+const frames = (walker, seconds) => { for (let i = 0; i < seconds * 60; i++) walker.step(1 / 60); };
+
+test('the view is from as high as the site says, never lower than 0.35 m, and back where it was when nothing is said', () => {
+  const { walker, camera } = world();
+  walker.land(0); walker.step(1 / 60);
+  assert.ok(near(camera.position.y, 1.68, 1e-9), 'the height the site began with: ' + camera.position.y);
+  walker.setBody({ eye: 1.5 }); walker.step(1 / 60);
+  assert.deepEqual([camera.position.x, camera.position.y, camera.position.z], [0, 1.5, 0]);
+  walker.setBody({ eye: 0.1 }); walker.step(1 / 60);
+  assert.equal(camera.position.y, 0.35);
+  for (const nonsense of [NaN, 'tall', -3, null]) { walker.setBody({ eye: nonsense }); walker.step(1 / 60); assert.ok(camera.position.y >= 0.35 && camera.position.y <= 2.5, String(nonsense) + ': ' + camera.position.y); }
+  walker.setBody(); walker.step(1 / 60);
+  assert.ok(near(camera.position.y, 1.68, 1e-9));
+});
+
+test('on a page that is not under test, the view moves to a new height over a moment', () => {
+  const { walker, camera } = world({ test: false });
+  walker.land(0); walker.step(1 / 60);
+  walker.setBody({ eye: 0.6 }); walker.step(1 / 60);
+  assert.ok(camera.position.y < 1.68 && camera.position.y > 1.5, 'begun, and not there: ' + camera.position.y);
+  frames(walker, 2);
+  assert.ok(near(camera.position.y, 0.6, 0.01), 'there within two seconds: ' + camera.position.y);
+});
+
+test('the view is from the eyes: ahead of the middle the way the body faces, and to its left', () => {
+  const { walker, camera } = world();
+  walker.setBody(CAT);
+  walker.placeAt(0, 0, 0); walker.step(1 / 60);
+  assert.ok(near(camera.position.x, 0, 1e-9) && near(camera.position.z, -0.5, 1e-9) && near(camera.position.y, 0.57, 1e-9), 'facing north: ' + JSON.stringify(camera.position));
+  walker.placeAt(0, 0, 90); walker.step(1 / 60);
+  assert.ok(near(camera.position.x, -0.5, 1e-9) && near(camera.position.z, 0, 1e-9), 'facing west: ' + JSON.stringify(camera.position));
+  walker.setBody({ eye: [0.2, 1, 0], fore: 0.65, aft: 0.65 }); walker.placeAt(0, 0, 0); walker.step(1 / 60);
+  assert.ok(near(camera.position.x, -0.2, 1e-9) && near(camera.position.z, 0, 1e-9), 'to the left of one facing north is west: ' + JSON.stringify(camera.position));
+  assert.deepEqual(walker.P.x, 0, 'and the body is where it was put');
+});
+
+test('the eyes are never further ahead or behind than the figure reaches', () => {
+  const { walker, camera } = world();
+  walker.setBody({ eye: [0, 1, 0.9], fore: 0.5, aft: 0.3 }); walker.placeAt(0, 0, 0); walker.step(1 / 60);
+  assert.ok(near(camera.position.z, -0.5, 1e-9), String(camera.position.z));
+  walker.setBody({ eye: [0, 1, -0.9], fore: 0.5, aft: 0.3 }); walker.step(1 / 60);
+  assert.ok(near(camera.position.z, 0.3, 1e-9), String(camera.position.z));
+  walker.setBody({ eye: [0, 1, 0.9] }); walker.step(1 / 60);
+  assert.ok(near(camera.position.z, 0, 1e-9), 'a figure said to reach nowhere has its eyes in its middle: ' + camera.position.z);
+});
+
+test('a long body stops with its nose at the wall, and the view is no nearer the wall than a body may be', () => {
+  const { walker, camera } = world();
+  walker.bind(); walker.land(0); walker.P.pitch = 0; walker.setBody(CAT);
+  fire('keydown', { code: 'KeyW' }); frames(walker, 6); fire('keyup', { code: 'KeyW' }); frames(walker, 1);
+  assert.ok(near(walker.P.z, -10 + 0.65, 0.01), 'its middle is its own reach from the wall: ' + walker.P.z);
+  assert.ok(camera.position.z >= -10 + 0.37 - 1e-9 && camera.position.z < -10 + 0.4, 'and the view is held back from its eyes: ' + camera.position.z);
+  // Without a long body the same walk ends a radius from the wall, as it always has.
+  walker.setBody(); walker.land(0); walker.P.pitch = 0;
+  fire('keydown', { code: 'KeyW' }); frames(walker, 6); fire('keyup', { code: 'KeyW' }); frames(walker, 1);
+  assert.ok(near(walker.P.z, -10 + 0.38, 0.01), String(walker.P.z));
+});
+
+test('a long body turning beside a wall is moved away from it, and one beside water is not moved into the water', () => {
+  const { walker } = world();
+  walker.land(0); walker.setBody(CAT);
+  walker.placeAt(0, -10 + 0.38, 90); walker.step(1 / 60);             // along the wall, as close as a body goes
+  assert.ok(near(walker.P.z, -10 + 0.38, 1e-6), 'lying along a wall, it is not moved: ' + walker.P.z);
+  for (let i = 0; i < 90; i++) { walker.P.yaw -= Math.PI / 180; walker.step(1 / 60); }       // round to face the wall
+  assert.ok(near(walker.P.yaw, 0, 1e-6) && near(walker.P.z, -10 + 0.65, 0.01) && near(walker.P.x, 0, 0.01), 'facing it, its nose is at it: ' + JSON.stringify(walker.P));
+  // A wall at z = 20 with the cat facing it from 0.45 m: its nose is in the wall, and the way out is 0.2 m back.
+  const wall = [{ x0: -35, x1: -25, z0: 19.5, z1: 20, y0: 0, y1: 3 }];
+  const dry = world({ more: wall });
+  dry.walker.land(0); dry.walker.setBody(CAT); dry.walker.P.x = -30; dry.walker.P.z = 20.45; dry.walker.P.yaw = 0; dry.walker.step(1 / 60);
+  assert.ok(near(dry.walker.P.z, 20.65, 1e-6), 'it is moved back: ' + dry.walker.P.z);
+  const wet = world({ more: wall, refuse: (x, z) => z > 20.5 });     // the same with water behind it
+  wet.walker.land(0); wet.walker.setBody(CAT); wet.walker.P.x = -30; wet.walker.P.z = 20.45; wet.walker.P.yaw = 0; wet.walker.step(1 / 60);
+  assert.equal(wet.walker.P.z, 20.45, 'where that would put it in the water, it stays');
+});
+
+test('a long body does not put its nose or its tail through a wall as thin as paper, from either side, walking or running', () => {
+  for (const hurry of [false, true]) for (const backwards of [false, true]) for (const side of [-1, 1]) {
+    const sheet = 30, made = wwwadSheet(sheet);                        // a sheet at z = 30, a millimetre thick
+    made.walker.bind(); made.walker.land(0); made.walker.setBody(CAT);
+    made.walker.placeAt(0, sheet + side * 3, side > 0 ? (backwards ? 180 : 0) : (backwards ? 0 : 180));
+    const key = backwards ? 'KeyS' : 'KeyW';
+    fire('keydown', { code: key }); if (hurry) fire('keydown', { code: 'ShiftLeft' });
+    for (let i = 0; i < 240; i++) {
+      made.walker.step(1 / 60);
+      const far = side * (made.walker.P.z - sheet);
+      assert.ok(far >= 0.65 - 0.01, `its middle stays its own reach from the sheet (hurry ${hurry}, backwards ${backwards}, side ${side}): ${far} at frame ${i}`);
+      assert.ok(side * (made.camera.position.z - sheet) >= 0.37 - 1e-6, 'and the view stays on its own side: ' + made.camera.position.z);
+    }
+    fire('keyup', { code: key }); fire('keyup', { code: 'ShiftLeft' });
+    assert.ok(near(side * (made.walker.P.z - sheet), 0.65, 0.011), 'and it did reach the sheet');
+  }
+});
+
+test('a long body goes round a post and does not put its nose in it', () => {
+  const { walker } = world();
+  walker.bind(); walker.land(0); walker.setBody(CAT);
+  walker.placeAt(0, 0.12, -90);                                         // facing east, toward the post at (5, 0), a little to one side of it
+  fire('keydown', { code: 'KeyW' });
+  for (let i = 0; i < 300; i++) {
+    walker.step(1 / 60);
+    const nose = [walker.P.x - Math.sin(walker.P.yaw) * 0.45, walker.P.z - Math.cos(walker.P.yaw) * 0.45];
+    assert.ok(Math.hypot(nose[0] - 5, nose[1]) >= 0.5 + 0.2 - 1e-6, 'the nose keeps clear of the post: ' + JSON.stringify(nose));
+  }
+  fire('keyup', { code: 'KeyW' });
+  assert.ok(walker.P.x > 7, 'and it got past: ' + walker.P.x);
+});
+
+test('in a passage narrower than the figure is long it can still turn right round, and the view never leaves the passage', () => {
+  const made = wwwadPassage();
+  made.walker.land(0); made.walker.setBody(CAT);
+  made.walker.placeAt(40, 0, 0);
+  for (let i = 0; i < 360; i++) {
+    made.walker.P.yaw += Math.PI / 180; made.walker.step(1 / 60);
+    assert.ok(Math.abs(made.walker.P.x - 40) <= 0.5 - 0.38 + 1e-6, 'the middle keeps a radius from both walls: ' + made.walker.P.x);
+    assert.ok(Math.abs(made.camera.position.x - 40) <= 0.5 - 0.37 + 1e-6, `the view keeps clear of both walls: ${made.camera.position.x} at ${i} degrees`);
+    assert.ok(Math.abs(made.walker.P.z) < 0.5, 'and turning does not carry it along the passage: ' + made.walker.P.z);
+  }
+  assert.ok(near(made.walker.P.yaw, 2 * Math.PI, 1e-6), 'it turned the whole way round');
+  // Along the passage there is room, and the view is from the eyes.
+  made.walker.P.yaw = 0; made.walker.step(1 / 60);
+  assert.ok(near(made.camera.position.z, made.walker.P.z - 0.5, 1e-6), String(made.camera.position.z));
+});
+
+test('the view is not put into a slope the eyes are over', () => {
+  const { walker, camera } = world();
+  walker.land(0); walker.setBody({ eye: [0, 0.4, 0.5], fore: 0.65, aft: 0.65 });
+  walker.placeAt(-8, 0, 90); walker.step(1 / 60);                    // on the ramp, facing up it: it rises 1 in 2, so 0.25 m between middle and eyes
+  assert.ok(near(walker.P.gy, 1, 1e-9));
+  assert.ok(near(camera.position.x, -8.5, 1e-9) && near(camera.position.y, 1.25 + 0.35, 1e-9), 'lifted to 0.35 m over the ramp under the eyes: ' + JSON.stringify(camera.position));
+  walker.placeAt(-8, 0, -90); walker.step(1 / 60);                   // facing down it, the ground under the eyes is lower, and nothing is needed
+  assert.ok(near(camera.position.y, 1 + 0.4, 1e-9), String(camera.position.y));
 });
 
 test('held keys are let go when the page is left and when it is brought back', () => {

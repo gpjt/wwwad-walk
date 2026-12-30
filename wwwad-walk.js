@@ -33,6 +33,9 @@
 //   walker.land(i);                         // once the scene is ready: put the visitor at place i, walking
 //   walker.goTo(i);                         // the same behind a fade, as the Places menu does
 //   walker.placeAt(x, z, yawDegrees, pitchDegrees, under);    // put the body somewhere at once
+//   walker.setBody({ eye: 1.5 });           // from now on the view is from this high: for a site whose own figures differ in height
+//   walker.setBody({ eye: [left, up, ahead], fore, aft });    // or from a point within a figure that is longer than it is wide: see "A body of another shape" below
+//   walker.setBody();                       // back to the body the site began with
 //   walker.P                                // the body: x, z, gy (the ground under it), y (eased toward gy), yaw, pitch (radians)
 //                                           // P.bob drives the small rise and fall of the view. It is not a count of strides: it grows by 1.9 for each metre moved
 //                                           // at the speed asked for, and the view dips once for every 2 of it. For anything that should keep time with the feet,
@@ -47,6 +50,27 @@
 // rectangle. walker.floorAt(x, z, y) is the highest floor at (x, z) that a step
 // up from y could reach, or -Infinity. What "the ground" is beyond that is
 // the site's to say, in ground(): floors over terrain, floors only, and so on.
+//
+// A body of another shape. A visitor may be drawn as a figure of their own
+// (wwwad-core's avatars), or a site may have figures of several heights, and
+// the view should then be from that figure's eyes, or two people talking each
+// see the other looking over their head. setBody says where the eyes are:
+// a height, or a point [left, up, ahead] in metres from the spot on the ground
+// under the body's middle, as the figure faces. It also takes how far the
+// figure reaches ahead of its middle and behind it (`fore`, `aft`), for one
+// that is longer than the body is wide, a cat, say:
+//   - the view moves to the new point over a moment, and is never lower than
+//     0.35 m above the ground, under the body or under the eyes;
+//   - a long body is kept out of what is solid from nose to tail: walking or
+//     turning into a wall moves it away, where there is somewhere to stand.
+//     In a gap narrower than the figure is long it can still turn round, and
+//     its ends are then in the walls: nobody is ever held fast;
+//   - the eyes are never further ahead or behind than the figure reaches, and
+//     wherever something solid is closer to them than the body's radius, the
+//     view is from further back, toward the body's middle: so it is never
+//     from inside a wall, however the body is placed.
+// The body's radius, its step and its drop do not change: a small figure goes
+// where a person does. walker.eyes is where the view is from at this moment.
 //
 // The page: `placesBtn` opens the
 // menu `places` (an empty, hidden element, filled here); `fsBtn` is the Full
@@ -97,6 +121,17 @@ function wwwadWalk(o) {
   const TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
   const walker = { P, keys, input, mode: 'intro', startPlace: 0, hintGone: false, body };      // startPlace: where the visitor starts: the first place, unless the site says another
   const stand = o.stand || o.ground;
+  // A body of another shape: where the eyes are within it (eased toward what was asked for), and how far it reaches ahead and behind.
+  const LOW = 0.35, SLIM = Math.min(0.2, BODY), CLEAR = BODY - 0.01;      // the lowest a view may be; half the width of a long body's ends; how near the eyes may come to what is solid
+  const eyes = { left: 0, up: EYE, ahead: 0 }, asked = { left: 0, up: EYE, ahead: 0 };
+  let fore = 0, aft = 0, lift = 0;
+  walker.eyes = eyes;
+  function setBody(b = {}) {
+    const at = Array.isArray(b.eye) ? b.eye : [0, b.eye === undefined ? EYE : b.eye, 0], number = (v) => (Number.isFinite(+v) ? +v : 0);
+    fore = clamp(number(b.fore), 0, 1.5); aft = clamp(number(b.aft), 0, 1.5);
+    asked.left = clamp(number(at[0]), -0.5, 0.5); asked.up = clamp(number(at[1]) || EYE, LOW, 2.5); asked.ahead = clamp(number(at[2]), -aft, fore);
+    if (TEST) Object.assign(eyes, asked);
+  }
   if (!document.getElementById('wwwad-walk-css')) { const style = document.createElement('style'); style.id = 'wwwad-walk-css'; style.textContent = WWWAD_WALK_CSS; document.head.prepend(style); }       // first in the head, so the page's own rules come later
   // Give each its class with transitions off for that moment. Otherwise an
   // element the page has not styled goes from its plain look to ours by
@@ -133,6 +168,78 @@ function wwwadWalk(o) {
     }
     return [x, z];
   }
+  // A body that reaches further ahead or behind than its radius is also a line from tail to nose, SLIM wide each side, and this
+  // moves it out of whatever that line is in: by the shortest way out, along x, along z or sideways to itself. (Those three are
+  // enough to find any gap there is between a line and a box.) Where it cannot be got out, as across a narrow passage, it is
+  // left as near as three tries bring it.
+  function resolveLong(x, z, y) {
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), a = Math.max(0, aft - SLIM), b = Math.max(0, fore - SLIM);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (c.y1 < y + 0.3 || c.y0 > y + 1.75) continue;
+        if (c.r !== undefined) {                           // a post: the point of the line nearest its middle
+          const s = clamp((c.cx - x) * fx + (c.cz - z) * fz, -a, b), dx = x + fx * s - c.cx, dz = z + fz * s - c.cz, R = c.r + SLIM, d2 = dx * dx + dz * dz;
+          if (d2 >= R * R) continue;
+          const d = Math.sqrt(d2);
+          if (d > 1e-6) { x += dx / d * (R - d); z += dz / d * (R - d); } else { x -= fz * R; z += fx * R; }     // straight through its middle: step aside
+          continue;
+        }
+        const X0 = c.x0 - SLIM, X1 = c.x1 + SLIM, Z0 = c.z0 - SLIM, Z1 = c.z1 + SLIM;
+        const xa = x - fx * a, xb = x + fx * b, za = z - fz * a, zb = z + fz * b;
+        const west = Math.max(xa, xb) - X0, east = X1 - Math.min(xa, xb), north = Math.max(za, zb) - Z0, south = Z1 - Math.min(za, zb);
+        if (west <= 0 || east <= 0 || north <= 0 || south <= 0) continue;
+        const sx = -fz, sz = fx, p = x * sx + z * sz, mid = (X0 + X1) / 2 * sx + (Z0 + Z1) / 2 * sz, half = (X1 - X0) / 2 * Math.abs(sx) + (Z1 - Z0) / 2 * Math.abs(sz);
+        const one = p - (mid - half), other = mid + half - p;                // sideways: how far to be clear of it on either hand
+        if (one <= 0 || other <= 0) continue;
+        const least = Math.min(west, east, north, south, one, other);
+        if (least === west) x -= west; else if (least === east) x += east; else if (least === north) z -= north; else if (least === south) z += south;
+        else if (least === one) { x -= sx * one; z -= sz * one; } else { x += sx * other; z += sz * other; }
+      }
+    }
+    return [x, z];
+  }
+  const long = () => Math.max(fore, aft) > BODY;
+  function fit(x, z, y) {                                  // out of anything solid: the round body, and a long one's ends. The round body has the last word
+    const at = resolve(x, z, y);
+    return long() ? resolve(...resolveLong(at[0], at[1], y), y) : at;
+  }
+  function settle() {                                      // a turn can swing a long body into something: move it clear, if there is standing where that puts it
+    const [nx, nz] = fit(P.x, P.z, P.gy);
+    if (nx === P.x && nz === P.z) return;
+    const g = stand(nx, nz, P.gy);
+    if (g === null || g - P.gy > STEP || P.gy - g > DROP || (o.refuse && o.refuse(nx, nz, g))) return;
+    P.x = nx; P.z = nz; P.gy = g;
+  }
+  // How much of the way from the body's middle to its eyes the view may go: 1 is all of it, and less wherever something solid
+  // comes within CLEAR of that way. The middle is a radius from everything, so the way always begins in the clear. (ox, oz)
+  // is the way, in metres. A box grown by CLEAR is two rectangles and a circle at each corner.
+  function eyeRoom(x, z, ox, oz, y) {
+    let t = 1;
+    const len2 = ox * ox + oz * oz, reach = Math.sqrt(len2) + CLEAR;
+    const rectangle = (x0, x1, z0, z1) => {
+      let t0 = 0, t1 = t;
+      if (Math.abs(ox) < 1e-9) { if (x <= x0 || x >= x1) return; } else { const u = (x0 - x) / ox, v = (x1 - x) / ox; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+      if (Math.abs(oz) < 1e-9) { if (z <= z0 || z >= z1) return; } else { const u = (z0 - z) / oz, v = (z1 - z) / oz; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+      if (t0 < t1) t = t0;
+    };
+    const circle = (cx, cz, r) => {
+      const px = x - cx, pz = z - cz, toward = px * ox + pz * oz, out = px * px + pz * pz - r * r;
+      if (out <= 0) { t = 0; return; }
+      const d = toward * toward - len2 * out;
+      if (d <= 0 || toward >= 0) return;
+      t = Math.min(t, (-toward - Math.sqrt(d)) / len2);
+    };
+    for (let i = 0; i < colliders.length && t > 0; i++) {
+      const c = colliders[i];
+      if (c.y1 < y + 0.3 || c.y0 > y + 1.75) continue;
+      if (c.r !== undefined) { circle(c.cx, c.cz, c.r + CLEAR); continue; }
+      if (x < c.x0 - reach || x > c.x1 + reach || z < c.z0 - reach || z > c.z1 + reach) continue;
+      rectangle(c.x0 - CLEAR, c.x1 + CLEAR, c.z0, c.z1); rectangle(c.x0, c.x1, c.z0 - CLEAR, c.z1 + CLEAR);
+      circle(c.x0, c.z0, CLEAR); circle(c.x1, c.z0, CLEAR); circle(c.x0, c.z1, CLEAR); circle(c.x1, c.z1, CLEAR);
+    }
+    return Math.max(0, t);
+  }
   function floorAt(x, z, y) {                              // highest floor here that a step from height y could reach, or -Infinity
     let best = -Infinity;
     for (let i = 0; i < floors.length; i++) {
@@ -148,7 +255,7 @@ function wwwadWalk(o) {
     for (let i = 0; i < n; i++) {
       for (const [mx, mz] of [[dx, dz], [dx, 0], [0, dz]]) {       // full step, else slide along one axis
         if (mx === 0 && mz === 0) continue;
-        const [nx, nz] = resolve(P.x + mx, P.z + mz, P.gy), g = stand(nx, nz, P.gy);
+        const [nx, nz] = fit(P.x + mx, P.z + mz, P.gy), g = stand(nx, nz, P.gy);
         if (g === null || g - P.gy > STEP || P.gy - g > DROP || (o.refuse && o.refuse(nx, nz, g))) continue;
         P.x = nx; P.z = nz; P.gy = g; break;
       }
@@ -177,13 +284,26 @@ function wwwadWalk(o) {
     const speed = run ? speeds.run : speeds.walk, sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
     const tx = (-sy * mz + cy * mx) * speed, tz = (-cy * mz - sy * mx) * speed, k = 1 - Math.exp(-dt * 9);
     P.vx += (tx - P.vx) * k; P.vz += (tz - P.vz) * k;
+    if (long()) settle();
     const before = P.x * 31 + P.z;
     if (Math.abs(P.vx) + Math.abs(P.vz) > 0.01) tryMove(P.vx * dt, P.vz * dt);
     const v = Math.hypot(P.vx, P.vz);
     if (P.x * 31 + P.z !== before) { P.bob += v * dt * 1.9; if (mag > 0.2) input.moved = true; }
     P.y += (P.gy - P.y) * (1 - Math.exp(-dt * 14));
     const bob = o.reduced ? 0 : Math.sin(P.bob * PI) * 0.028 * Math.min(1, v / speeds.walk);
-    camera.position.set(P.x, P.y + EYE + bob, P.z);
+    // The view is from the eyes, which are in the body's middle and at one height unless setBody has said otherwise.
+    const ease = TEST ? 1 : 1 - Math.exp(-dt * 6);
+    eyes.left += (asked.left - eyes.left) * ease; eyes.up += (asked.up - eyes.up) * ease; eyes.ahead += (asked.ahead - eyes.ahead) * ease;
+    let ex = P.x, ez = P.z;
+    if (eyes.ahead || eyes.left) {
+      // Ahead is (-sy, -cy) and left is (-cy, sy). Not so far that anything solid is close, and not so low over the ground
+      // there (a stair, a bank) that the view is in it.
+      const ox = -sy * eyes.ahead - cy * eyes.left, oz = -cy * eyes.ahead + sy * eyes.left, room = eyeRoom(P.x, P.z, ox, oz, P.gy);
+      ex += ox * room; ez += oz * room;
+      const g = o.ground(ex, ez, P.gy), need = Number.isFinite(g) ? clamp(g + LOW - (P.y + eyes.up), 0, 1) : 0;
+      lift += (need - lift) * (TEST ? 1 : 1 - Math.exp(-dt * 14));
+    } else lift = 0;
+    camera.position.set(ex, P.y + eyes.up + lift + bob, ez);
     camera.rotation.set(P.pitch, P.yaw, 0);
     if (input.moved && !walker.hintGone) { walker.hintGone = true; el.hint.classList.add('gone'); }
   }
@@ -288,7 +408,7 @@ function wwwadWalk(o) {
     return { x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.gy.toFixed(2), reached: Math.hypot(to[0] - P.x, to[1] - P.z) < 0.3, y0 };
   }
 
-  return Object.assign(walker, { resolve, floorAt, tryMove, placeAt, step, setMode, land, goTo, closePlaces, refreshHint, walkLine, bind() { bindInput(); bindUI(); } });
+  return Object.assign(walker, { resolve, floorAt, tryMove, placeAt, setBody, step, setMode, land, goTo, closePlaces, refreshHint, walkLine, bind() { bindInput(); bindUI(); } });
 }
 
 if (typeof module === 'object' && module.exports) module.exports = { wwwadWalk };

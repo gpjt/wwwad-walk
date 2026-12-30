@@ -34,6 +34,24 @@ why walking is shared and rendering is not).
   S and D walk, and the four arrow keys look, as dragging does. Until
   then the up and down arrows walked. The hint a visitor is shown
   says so.
+- **A body of another shape** (Giles, 30 December 2026: a visitor
+  wearing a cat saw from a person's height, and two people talking
+  each seemed to look at the ground). `walker.setBody` says where the
+  eyes are, as a height or as a point within the figure, and how far
+  the figure reaches ahead of its middle and behind it. The view
+  eases to the eyes and is never lower than 0.35 m over the ground.
+  A body longer than it is wide is kept out of what is solid from
+  nose to tail, at Giles's asking, so that nobody sees half of it
+  through a thin wall; where it cannot be (turning round in a gap
+  narrower than it is long) its ends are left in the walls, and
+  nobody is held fast. Wherever something solid is close to the
+  eyes, the view is from further back toward the body's middle, so
+  it is never from inside a wall. **The radius, the step and the
+  drop do not change** (Giles: "for now"): a cat goes where a person
+  does. With `setBody` never called, nothing is different, and the
+  sites' recorded routes are as they were. It knows nothing of
+  avatars: `wwwad-core` tells a site what its visitor wears, and the
+  site hands that on.
 
 ## Commands
 
