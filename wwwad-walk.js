@@ -117,7 +117,10 @@ function wwwadWalk(o) {
   const start = o.start || {};
   const P = { x: start.x || 0, z: start.z || 0, gy: 0, y: 0, yaw: start.yaw || 0, pitch: 0, vx: 0, vz: 0, bob: 0 };
   const keys = new Set(), input = { moved: false };
-  const stick = { id: -1, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: -1, x: 0, y: 0 };
+  // Which touch holds the joystick and which looks around: each `id` is the browser's number for that touch, or null for none.
+  // The number says which touch it is and nothing else. An iPhone's are large, and some are below zero: while -1 meant none
+  // here and "below zero" was the test for it, a second thumb there took over from the first (1 January 2027).
+  const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 };
   const TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
   const walker = { P, keys, input, mode: 'intro', startPlace: 0, hintGone: false, body };      // startPlace: where the visitor starts: the first place, unless the site says another
   const stand = o.stand || o.ground;
@@ -333,10 +336,10 @@ function wwwadWalk(o) {
       view.focus({ preventScroll: true }); closePlaces();
       if (e.pointerType === 'mouse') {
         look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY;
-      } else if (e.clientX < innerWidth * 0.45 && stick.id < 0) {
+      } else if (e.clientX < innerWidth * 0.45 && stick.id === null) {
         stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = stick.y = 0;
         joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; joy.classList.add('on'); knob.style.transform = 'translate(-50%,-50%)';
-      } else if (look.id < 0) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
+      } else if (look.id === null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
       try { view.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
       e.preventDefault();
     });
@@ -351,8 +354,8 @@ function wwwadWalk(o) {
       }
     });
     const up = (e) => {
-      if (e.pointerId === stick.id) { stick.id = -1; stick.x = stick.y = 0; joy.classList.remove('on'); }
-      if (e.pointerId === look.id) look.id = -1;
+      if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; joy.classList.remove('on'); }
+      if (e.pointerId === look.id) look.id = null;
     };
     view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
     // The mouse looks around while a button is held, and never otherwise: the view does not take hold of the pointer on a click

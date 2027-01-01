@@ -24,6 +24,15 @@ async function started(page, { check, touch }) {
     s = await st(page); console.log('after joystick', JSON.stringify(s));
     check('the hint fades once the joystick is used', /\bgone\b/.test(s.hint), s);
     check('touch does not take hold of the mouse', s.lock === false, s);
+    // A touch may be numbered below zero: an iPhone's are large numbers, some of them negative. The number says which touch it
+    // is and nothing else, so a thumb numbered so holds the joystick as any other does, and a second thumb does not take it.
+    const joyAt = () => page.evaluate(() => { const joy = document.getElementById('joy'); return joy.classList.contains('on') ? joy.style.left : 'off'; });
+    await fire('pointerdown', -1073741822, 90, 640); await fire('pointermove', -1073741822, 90, 590);
+    const held = await joyAt();
+    await fire('pointerdown', -5, 130, 500);
+    const second = await joyAt();
+    await fire('pointerup', -5, 130, 500); await fire('pointerup', -1073741822, 90, 590);
+    check('a thumb whose number is below zero holds the joystick, and a second thumb on that side does not take it', held === '90px' && second === '90px' && (await joyAt()) === 'off', { held, second });
   }
 }
 
